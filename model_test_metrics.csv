@@ -1,0 +1,3 @@
+,MAE (MPG),RMSE (MPG),Mean signed error (MPG),Test years
+Prior-year MPG,0.35290800,0.47084732,-0.31347400,10
+Linear regression,0.35171597,0.41933489,0.13297256,10

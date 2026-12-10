@@ -1,0 +1,22 @@
+<section><h2>Try your own trip</h2>
+<label>Model year <select id="yr"></select></label>
+<label>Vehicle <select id="kind"></select></label>
+<label>Trip miles <input id="dist" type="number" value="100" min="0.1" step="0.1"></label>
+<h3 id="answer" aria-live="polite"></h3><div id="tripplot"></div>
+<p>Distance divided by EPA category MPG. Estimates vary with vehicle condition, powertrain and driving conditions.</p>
+<style>select,input{font:inherit;padding:6px;margin:6px 10px 6px 0}input{width:100px}</style>
+<script>
+(()=>{
+const fuel=DATA_HERE, el=id=>document.getElementById(id), yr=el('yr'),kind=el('kind'),dist=el('dist');
+for(let year=2024;year>=1975;year--)yr.add(new Option(year,year));
+Object.keys(fuel[2024]).forEach(k=>kind.add(new Option(k==='All'?'Overall average':k,k)));
+function show(){
+const m=Number(dist.value),v=fuel[yr.value],f=v[kind.value];
+if(!(m>0&&isFinite(m))){el('answer').textContent='Enter a positive distance.';Plotly.purge('tripplot');return}
+el('answer').textContent=(m/f).toFixed(2)+' gallons at '+f.toFixed(2)+' MPG';
+let keys=Object.keys(v).sort((a,b)=>v[b]-v[a]);
+Plotly.react('tripplot',[{type:'bar',orientation:'h',x:keys.map(k=>m/v[k]),y:keys.map(k=>(k===kind.value?'★ ':'')+(k==='All'?'Overall average':k)),marker:{color:keys.map(k=>k===kind.value?'#A43F16':'#195875')},text:keys.map(k=>(m/v[k]).toFixed(2)),textposition:'outside',cliponaxis:false}],{margin:{l:150,r:60,t:20,b:60},yaxis:{autorange:'reversed'},xaxis:{title:{text:'Estimated gallons'},range:[0,1.25*m/Math.min(...Object.values(v))]}},{responsive:true,displaylogo:false})
+}
+for(const e of [yr,kind,dist])e.addEventListener('input',show);show()
+})()
+</script></section>
