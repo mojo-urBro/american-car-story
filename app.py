@@ -4,6 +4,34 @@ import plotly.express as px
 import streamlit as st
 from analysis import loan_payment
 base=Path(__file__).resolve().parent
+import plotly.graph_objects as go
+
+def show_priorities():
+    data = pd.read_csv(base/'survey.csv',index_col='Year')
+    df = data.drop(columns='Unsure')
+    st.subheader('What mattered most to car buyers?')
+    st.write('Fuel economy led in 1980 (42%) and again in 2011 (29%). Dependability led in 2015 (31%).')
+    year = st.select_slider('Survey year',options=df.index.tolist(),value=2015)
+    row = df.loc[year]
+    winners = ' and '.join(row.index[row == row.max()])
+    st.write(f'**{year} · {winners}** ranked first ({row.max()}% each).' if (row==row.max()).sum()>1 else f'**{year} · {winners}** ranked first ({row.max()}%).')
+    fig = go.Figure()
+    for col,color,dash,symbol in zip(df,['#007471','#B54A14','#414D99','#932958','#687126'],
+            ['solid','dash','dot','dashdot','longdash'],['circle','square','diamond','triangle-up','cross']):
+        fig.add_scatter(x=df.index,y=df[col],name=col,mode='lines+markers',
+            line=dict(color=color,dash=dash,width=3),marker=dict(symbol=symbol,size=8),
+            hovertemplate='%{y}%<extra></extra>')
+    fig.add_vline(x=year,line_color='gray',line_dash='dot',layer='below')
+    fig.update_layout(hovermode='x unified',legend=dict(orientation='h',y=1.15),
+        yaxis=dict(title='Share ranking each feature first',ticksuffix='%',range=[0,50]),
+        xaxis=dict(title='Survey year',dtick=5),height=510)
+    st.plotly_chart(fig,width='stretch')
+    st.caption('Click a legend label to hide a line. Points mark 19 survey years. Lines connect available responses across gaps. The survey measures stated priorities, not purchases.')
+    st.markdown('[Source · DOE and NREL vehicle surveys](https://www.energy.gov/sites/prod/files/2015/10/f27/QAR_2015Q2_September%202015.pdf#page=44)')
+    with st.expander('Survey data including unsure responses'):
+        st.dataframe(data)
+        st.download_button('Download survey CSV',data.to_csv(),'survey.csv')
+
 def read(name):
     return pd.read_csv(base/(name+'.csv'),index_col=0)
 def chart(df,title,unit):
@@ -16,7 +44,7 @@ def chart(df,title,unit):
 st.set_page_config(page_title='The American car',layout='wide',initial_sidebar_state='expanded')
 st.title('What happened to the American car?')
 st.caption('Michael Odemena   /   CS 7510   /   U.S. new light vehicles, 1975–2024')
-page=st.sidebar.radio('Explore',['Trip calculator','Presentation','Showroom','Fuel economy','Purchase price','Loan calculator','Forecast','Dataset sources'])
+page=st.sidebar.radio('Explore',['Trip calculator','Presentation','Showroom','Buyer priorities','Fuel economy','Purchase price','Loan calculator','Forecast','Dataset sources'])
 v=read('annual_vehicles')
 c=read('transaction_and_financing')
 if page=='Presentation':
@@ -25,7 +53,12 @@ if page=='Presentation':
     def load_slides(source_stamp):
         return presentation.views()
     slides=load_slides([(p.name,p.stat().st_mtime_ns) for p in sorted((base).glob('*.csv'))])
+    slides=dict(list(slides.items())[:2]+[('6A',('Buyer priorities',))]+list(slides.items())[2:])
     n=st.selectbox('Choose a PowerPoint chart',list(slides),format_func=lambda k:f'Slide {k} — {slides[k][0]}')
+    if n=='6A':
+        show_priorities()
+        st.sidebar.download_button('Download offline dashboard',(base/'Auto_Financing.html').read_bytes(),'Auto_Financing.html')
+        st.stop()
     title,unit,frame,note=slides[n]
     st.subheader(title)
     st.plotly_chart(presentation.figure(n,unit,frame),width='stretch')
@@ -75,6 +108,8 @@ if page=='Presentation':
 elif page=='Trip calculator':
     import trip
     trip.show()
+elif page=='Buyer priorities':
+    show_priorities()
 elif page=='Showroom':
     a,b=st.slider('Model years',1975,2024,(1975,2024))
     chart(read('annual_production_share').loc[a:b],'Which vehicles did manufacturers build?','Production share (%)')
